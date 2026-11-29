@@ -1,0 +1,291 @@
+import { Slider } from "std-widgets.slint";
+
+export enum ScaleMode {
+    fit,
+    fill,
+    stretch,
+}
+
+export enum AppPhase {
+    idle,
+    pairing,
+    mirroring,
+}
+
+export component AppWindow inherits Window {
+    title: "Lumina";
+    preferred-width: 980px;
+    preferred-height: 640px;
+    min-width: 720px;
+    min-height: 460px;
+    background: #0B0D10;
+
+    in-out property <AppPhase> phase: AppPhase.idle;
+    in-out property <string> status-line: "Waiting for iPhone";
+    in-out property <string> detail-line: "Control Center → Screen Mirroring → Lumina";
+    in-out property <string> pin-code: "";
+    in-out property <string> fps-line: "";
+    in-out property <string> resolution-line: "";
+    in-out property <ScaleMode> scale-mode: ScaleMode.fit;
+    in-out property <image> mirror-frame;
+    in-out property <bool> has-frame: false;
+    in-out property <float> volume: 1.0;
+    in-out property <bool> keep-on-top: false;
+    callback cycle-scale();
+    callback toggle-fullscreen();
+    callback volume-changed(float);
+
+    pure function scale-label(mode: ScaleMode) -> string {
+        if (mode == ScaleMode.fit) { return "Fit"; }
+        if (mode == ScaleMode.fill) { return "Fill"; }
+        return "Stretch";
+    }
+
+    pure function image-fit-for(mode: ScaleMode) -> ImageFit {
+        if (mode == ScaleMode.fit) { return ImageFit.contain; }
+        if (mode == ScaleMode.fill) { return ImageFit.cover; }
+        return ImageFit.fill;
+    }
+
+    animate background { duration: 420ms; easing: ease-in-out; }
+
+    // Soft atmosphere — cool steel, not purple
+    Rectangle {
+        width: 100%; height: 100%;
+        background: @radial-gradient(circle, #1A2330 0%, #0B0D10 62%);
+    }
+
+    Rectangle {
+        x: parent.width * 0.55;
+        y: -parent.height * 0.18;
+        width: parent.width * 0.7;
+        height: parent.height * 0.7;
+        border-radius: self.width / 2;
+        background: #7EB6D833;
+        opacity: root.phase == AppPhase.mirroring ? 0.08 : 0.22;
+        animate opacity { duration: 700ms; easing: ease-out; }
+    }
+
+    Rectangle {
+        x: -parent.width * 0.2;
+        y: parent.height * 0.55;
+        width: parent.width * 0.55;
+        height: parent.height * 0.55;
+        border-radius: self.width / 2;
+        background: #C9A27A22;
+        opacity: root.phase == AppPhase.mirroring ? 0.05 : 0.16;
+        animate opacity { duration: 700ms; easing: ease-out; }
+    }
+
+    // Idle / pairing composition
+    if root.phase != AppPhase.mirroring: VerticalLayout {
+        padding: 48px;
+        spacing: 0;
+        alignment: center;
+
+        Text {
+            text: "Lumina";
+            color: #F4F1EC;
+            font-size: 72px;
+            font-weight: 700;
+            font-family: "Segoe UI Semibold";
+            horizontal-alignment: center;
+            letter-spacing: -1.5px;
+        }
+
+        Rectangle { height: 14px; }
+
+        Text {
+            text: root.status-line;
+            color: #D7D2C8;
+            font-size: 20px;
+            font-weight: 500;
+            font-family: "Segoe UI";
+            horizontal-alignment: center;
+        }
+
+        Rectangle { height: 10px; }
+
+        Text {
+            text: root.detail-line;
+            color: #8B9098;
+            font-size: 14px;
+            font-family: "Segoe UI";
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+
+        if root.pin-code != "": VerticalLayout {
+            alignment: center;
+            Rectangle { height: 28px; }
+            Rectangle {
+                width: 220px;
+                height: 64px;
+                border-radius: 16px;
+                background: #F4F1EC12;
+                border-width: 1px;
+                border-color: #F4F1EC22;
+
+                Text {
+                    width: 100%; height: 100%;
+                    text: root.pin-code;
+                    color: #F4F1EC;
+                    font-size: 34px;
+                    font-weight: 600;
+                    font-family: "Cascadia Mono";
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    letter-spacing: 8px;
+                }
+            }
+        }
+
+        Rectangle { height: 40px; }
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: 12px;
+
+            Rectangle {
+                width: 10px; height: 10px;
+                border-radius: 5px;
+                background: root.phase == AppPhase.pairing ? #E8B86D : #7EB6D8;
+                animate background { duration: 300ms; }
+            }
+
+            Text {
+                text: root.phase == AppPhase.pairing ? "Pairing…" : "Receiver ready · 60 fps";
+                color: #A8ADB5;
+                font-size: 13px;
+                font-family: "Segoe UI";
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    // Mirroring surface
+    if root.phase == AppPhase.mirroring: Rectangle {
+        width: 100%; height: 100%;
+        background: #050607;
+
+        if root.has-frame: Image {
+            width: 100%; height: 100%;
+            source: root.mirror-frame;
+            image-fit: root.image-fit-for(root.scale-mode);
+        }
+
+        if !root.has-frame: VerticalLayout {
+            alignment: center;
+            Text {
+                text: "Connecting stream…";
+                color: #8B9098;
+                font-size: 16px;
+                horizontal-alignment: center;
+            }
+        }
+
+        // Chrome overlay
+        Rectangle {
+            y: 0;
+            width: 100%;
+            height: 56px;
+            background: @linear-gradient(180deg, #0B0D10CC 0%, #0B0D1000 100%);
+
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                padding-top: 14px;
+                spacing: 16px;
+
+                Text {
+                    text: "Lumina";
+                    color: #F4F1EC;
+                    font-size: 16px;
+                    font-weight: 600;
+                    font-family: "Segoe UI Semibold";
+                    vertical-alignment: center;
+                }
+
+                Text {
+                    text: root.resolution-line;
+                    color: #8B9098;
+                    font-size: 12px;
+                    font-family: "Segoe UI";
+                    vertical-alignment: center;
+                }
+
+                Rectangle { horizontal-stretch: 1; }
+
+                Text {
+                    text: root.fps-line;
+                    color: #A8ADB5;
+                    font-size: 12px;
+                    font-family: "Cascadia Mono";
+                    vertical-alignment: center;
+                }
+
+                TouchArea {
+                    width: 64px;
+                    height: 28px;
+                    clicked => { root.cycle-scale(); }
+                    Rectangle {
+                        border-radius: 8px;
+                        background: #F4F1EC14;
+                        border-width: 1px;
+                        border-color: #F4F1EC22;
+                        Text {
+                            width: 100%; height: 100%;
+                            text: root.scale-label(root.scale-mode);
+                            color: #D7D2C8;
+                            font-size: 12px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            y: parent.height - 52px;
+            width: 100%;
+            height: 52px;
+            background: @linear-gradient(0deg, #0B0D10CC 0%, #0B0D1000 100%);
+
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                padding-bottom: 12px;
+                spacing: 14px;
+                alignment: center;
+
+                Text {
+                    text: "Vol";
+                    color: #8B9098;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+
+                Slider {
+                    width: 160px;
+                    value: root.volume * 100;
+                    minimum: 0;
+                    maximum: 100;
+                    changed(value) => {
+                        root.volume = value / 100;
+                        root.volume-changed(root.volume);
+                    }
+                }
+
+                Rectangle { horizontal-stretch: 1; }
+
+                Text {
+                    text: "F11 fullscreen · Esc exit · S scale";
+                    color: #6E737A;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}

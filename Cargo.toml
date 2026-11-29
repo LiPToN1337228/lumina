@@ -1,0 +1,39 @@
+[package]
+name = "lumina"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Lumina — native AirPlay Screen Mirroring receiver for Windows"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/LiPToN1337228/lumina"
+readme = "README.md"
+keywords = ["airplay", "mirroring", "iphone", "windows", "receiver"]
+categories = ["multimedia", "network-programming"]
+
+[dependencies]
+rust-airplay = "0.3.2"
+openipc-video = "0.1.40"
+slint = { version = "1.14", default-features = true }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "sync", "time"] }
+cpal = "0.15"
+bytes = "1"
+log = "0.4"
+env_logger = "0.11"
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+directories = "5"
+rand = "0.8"
+parking_lot = "0.12"
+crossbeam-channel = "0.5"
+yuv = "0.8"
+fdk-aac-rs = "0.1"
+
+[build-dependencies]
+slint-build = "1.14"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+opt-level = 3
